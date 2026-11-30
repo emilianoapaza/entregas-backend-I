@@ -1,10 +1,10 @@
-import BookingManager from "../managers/BookingManager.js"
+import BookingsService from "../services/bookings.service.js"
 
-const bookingManager = new BookingManager()
+const bookingServices = new BookingsService();
 
 export const getBookings = async (req, res) => {
     try {
-        const bookings = await bookingManager.getBookings()
+        const bookings = await bookingServices.getBookings()
         res.status(200).json({
             status: "success",
             payload: bookings
@@ -20,7 +20,7 @@ export const getBookings = async (req, res) => {
 export const createBooking = async (req, res) => {
     const data = req.body
     try {
-        const newBooking = await bookingManager.createBooking(data)
+        const newBooking = await bookingServices.createBooking(data)
         res.status(201).json({
             status: "success",
             payload: newBooking
@@ -38,7 +38,7 @@ export const getBookingById = async (req, res) => {
     const { bid } = req.params
     try {
 
-        const booking = await bookingManager.getBookingById(bid)
+        const booking = await bookingServices.getBookingById(bid)
         if (!booking) {
             return res.status(404).json({
                 status: "error",
@@ -53,7 +53,7 @@ export const getBookingById = async (req, res) => {
     } catch (error) {
         res.status(400).json({
             status: "error",
-            mesage: `${error}`
+            message: `${error}`
         })
     }
 }
@@ -61,7 +61,7 @@ export const getBookingById = async (req, res) => {
 export const addServiceToBooking = async (req, res) => {
     const { bid, sid } = req.params;
     try {
-        const result = await bookingManager.addServiceToBooking(Number(bid), Number(sid))
+        const result = await bookingServices.addServiceToBooking(Number(bid), Number(sid))
         res.status(201).json({
             status: "success",
             payload: result

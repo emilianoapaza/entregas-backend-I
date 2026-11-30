@@ -1,10 +1,10 @@
-import ServiceManager from "../managers/ServiceManager.js";
-const serviceManager = new ServiceManager()
+import ServiceService from "../services/services.service.js";
+
+const serviceService = new ServiceService();
 
 export const getServices = async (req, res) => {
-    const query = req.query;
     try {
-        const services = await serviceManager.getServices(query)
+        const services = await serviceService.getServices(req.query)
 
         res.status(200).json({
             status: "success",
@@ -21,7 +21,7 @@ export const getServices = async (req, res) => {
 
 export const getServiceById = async (req, res) => {
     const { sid } = req.params;
-    const service = await serviceManager.getServiceByID(Number(sid))
+    const service = await serviceService.getServiceByID(Number(sid))
     if (!service) {
         return res.status(404).json({
             status: "error",
@@ -37,7 +37,7 @@ export const getServiceById = async (req, res) => {
 export const createService = async (req, res) => {
     const data = req.body
     try {
-        const newService = await serviceManager.addService(data)
+        const newService = await serviceService.createService(data)
         res.status(201).json({
             status: "success",
             payload: newService
@@ -62,7 +62,7 @@ export const updateService = async (req, res) => {
     }
 
     try {
-        const service = await serviceManager.updateService(Number(sid), updateData)
+        const service = await serviceService.updateService(Number(sid), updateData)
 
         if (!service) {
             return res.status(404).json({
@@ -89,7 +89,7 @@ export const deleteService = async (req, res) => {
     const { sid } = req.params;
     try {
 
-        const services = await serviceManager.deleteService(Number(sid))
+        const services = await serviceService.deleteService(Number(sid))
 
         if (!services) {
             return res.status(404).json({

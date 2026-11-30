@@ -108,8 +108,21 @@
     "services": [
       {
         "service": 3,
-        "quantity": 1
+        "quantity": 2
+      },
+      {
+        "service": 2,
+        "quantity": 5
       }
     ]
+  },
+  {
+    "clientName": "ROGELIO",
+    "clientEmail": "regelio@regelio",
+    "date": "datos",
+    "time": 10,
+    "status": "pending",
+    "services": [],
+    "id": 12
   }
 ]

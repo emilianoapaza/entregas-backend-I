@@ -2,8 +2,6 @@ import dotenv from "dotenv"
 
 dotenv.config()
 
-// Fail-Fast: si falta una configuracion indipensable, la aplicacion debe fallar inmediatamente con un mensaje claro.
-
 const requiredVariables = ["PORT", "NODE_ENV"]
 
 for (const envVar of requiredVariables) {

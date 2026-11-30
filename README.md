@@ -2,9 +2,11 @@
 
 ## Descripción
 
-Cuarto entregable API REST desarrollada con Node.js, Express y FileSystem que gestiona dos recursos principales: **servicios** y **reservas**, con persistencia de datos en archivos JSON (`services.json` y `bookings.json`).
+Quinto entregable: API REST desarrollada con Node.js, Express y File System que gestiona dos recursos principales: **servicios** y **reservas**, con persistencia de datos en archivos JSON (`services.json` y `bookings.json`).
 
-En esta pre-entrega el proyecto se reorganizó separando responsabilidades en tres capas (**Routers**, **Controllers** y **Managers**), manteniendo intactas las rutas y el comportamiento externo de la API como base para futuras etapas con base de datos, validaciones y nuevas capas.
+En esta pre-entrega se refactorizó la arquitectura interna del proyecto incorporando una arquitectura en capas compuesta por **Routers, Controllers, Services, Repositories y DAO**. Esta reorganización permite separar las responsabilidades de cada componente, manteniendo las rutas y el comportamiento externo de la API.
+
+La nueva estructura también facilita futuras modificaciones en la persistencia de datos, especialmente la migración desde archivos JSON hacia MongoDB Atlas con Mongoose.
 
 ## Tecnologías
 
@@ -57,18 +59,25 @@ src/
 ├── controllers/
 │   ├── bookings.controller.js
 │   └── services.controller.js
-├── data/
-│   ├── bookings.json
-│   └── services.json
-├── managers/
-│   ├── BookingManager.js
-│   └── ServiceManager.js
+├── services/
+│   ├── bookings.service.js
+│   └── services.service.js
+├── repositories/
+│   ├── bookings.repository.js
+│   └── services.repository.js
+├── dao/
+│   ├── bookings.dao.js
+│   └── services.dao.js
 ├── routes/
 │   ├── bookings.router.js
 │   └── services.router.js
+├── data/
+│   ├── bookings.json
+│   └── services.json
 ├── app.js
 └── server.js
 package.json
+package-lock.json
 .env.example
 .gitignore
 README.md
@@ -135,7 +144,7 @@ Cada reserva contiene:
 - `date`
 - `time`
 - `status`
-- `services` (Array de objetos con la estructura: `{ "service": "idDelServicio", "quantity": 1 }`. Si se agrega un servicio ya existente en la reserva, se incrementa su `quantity`).
+- `services` (array de objetos con la estructura: `{ "service": "idDelServicio", "quantity": 1 }`. Si se agrega un servicio ya existente en la reserva, se incrementa su `quantity`).
 
 Los datos se almacenan en `src/data/bookings.json`.
 
@@ -165,12 +174,29 @@ Los datos se almacenan en `src/data/bookings.json`.
 
 ## Arquitectura y Organización
 
-- **Routers (`services.router.js`, `bookings.router.js`):** Definen los endpoints y los conectan con su respectivo controller, sin lógica de negocio ni acceso directo a archivos JSON.
-- **Controllers (`services.controller.js`, `bookings.controller.js`):** Leen `req.params`, `req.query` y `req.body`, llaman al manager correspondiente y responden con `res.status().json()`.
-   - `services.controller.js`: `getServices`, `getServiceById`, `createService`, `updateService` y `deleteService` (delega en `ServiceManager`).
-   - `bookings.controller.js`: `createBooking`, `getBookingById` y `addServiceToBooking` (delega en `BookingManager`, validando la existencia del servicio mediante `ServiceManager`).
-- **Managers (`ServiceManager.js`, `BookingManager.js`):** Gestionan la persistencia y lógica de datos sobre `services.json` y `bookings.json` sin utilizar `req` ni `res`.
-- **Configuración y arranque (`env.config.js`, `app.js`, `server.js`):** Cargan las variables de entorno, configuran la aplicación Express, montan las rutas y levantan el servidor.
+El proyecto utiliza una arquitectura en capas que separa las responsabilidades de la aplicación y establece un flujo unidireccional de comunicación:
+
+```text
+Router → Controller → Service → Repository → DAO → Archivo JSON
+```
+
+Cada capa cumple una función específica:
+
+- **Routers (`services.router.js`, `bookings.router.js`):** definen los endpoints de la API y los conectan con sus respectivos Controllers. No contienen lógica de negocio ni acceden directamente a los datos.
+
+- **Controllers (`services.controller.js`, `bookings.controller.js`):** gestionan las solicitudes HTTP. Reciben los datos de `req.params`, `req.query` y `req.body`, invocan los métodos correspondientes de los Services y construyen las respuestas mediante `res.status().json()`.
+
+- **Services (`services.service.js`, `bookings.service.js`):** contienen la lógica de negocio de la aplicación. Se encargan de las validaciones, generación de identificadores, filtros y operaciones propias de cada recurso. En el caso de las reservas, también gestionan la asociación de servicios y el incremento de `quantity` cuando se agrega un servicio que ya existe en la reserva. No conocen los objetos `req` ni `res` y delegan el acceso a los datos en los Repositories.
+
+- **Repositories (`services.repository.js`, `bookings.repository.js`):** proporcionan una interfaz de acceso a los datos y delegan las operaciones de persistencia a los DAO correspondientes. No contienen reglas de negocio ni acceden directamente a los archivos JSON.
+
+- **DAO (`services.dao.js`, `bookings.dao.js`):** encapsulan el acceso directo a los archivos JSON mediante `node:fs/promises`. Implementan las operaciones de lectura, búsqueda, creación, actualización y eliminación de registros, según las necesidades de cada recurso, sin incorporar lógica de negocio.
+
+- **Persistencia (`src/data/`):** contiene los archivos `services.json` y `bookings.json`, utilizados como fuente de almacenamiento de los datos de la aplicación.
+
+- **Configuración y arranque (`env.config.js`, `app.js`, `server.js`):** gestionan las variables de entorno, configuran la aplicación Express, montan las rutas y ponen en funcionamiento el servidor.
+
+Esta separación permite modificar la implementación de persistencia sin afectar directamente a las capas superiores, facilitando la futura migración desde archivos JSON hacia MongoDB Atlas con Mongoose.
 
 ---
 

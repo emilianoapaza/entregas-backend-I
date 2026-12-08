@@ -13,6 +13,10 @@ export default class BookingsRepository {
         return this.dao.getById(id);
     }
 
+    getByIdPopulate(id) {
+        return this.dao.getByIdPopulate(id)
+    }
+
     create(bookingsData) {
         return this.dao.create(bookingsData);
     }

@@ -1,4 +1,5 @@
 import ServicesRepository from "../repositories/services.repository.js"
+import mongoose from "mongoose"
 
 export default class ServicesService {
     constructor(repository = new ServicesRepository()) {
@@ -51,8 +52,14 @@ export default class ServicesService {
     }
 
     async getServiceByID(id) {
+        if (!mongoose.isObjectIdOrHexString(id)) {
+            throw new Error("El id del servicio no tiene un formato valido")
+        }
         return this.repository.getById(id)
     }
+
+    // mongoose.isObjectIdOrHexString(id): Comprueba si el valor recibido es un ObjectId o un string hexadecimal valido que representa un ObjectId
+    // anteriormenta utilizaba id como 1, 2, 3, pero ahora mongo genera identificadores _id de tipo ObjectId por lo que necesito validar el formato antes de intentar buscar un documento.
 
     async createService(serviceData) {
         if (!serviceData) {
@@ -61,19 +68,14 @@ export default class ServicesService {
 
         this.validateServiceData(serviceData)
 
-        const services = await this.repository.getAll();
-
-        const id = services.length > 0 ? Math.max(...services.map(service => service.id)) + 1 : 1
-
-        const newService = {
-            ...serviceData,
-            id,
-        }
-
-        return this.repository.create(newService)
+        return this.repository.create(serviceData)
     }
 
     async updateService(id, updateData) {
+        if (!mongoose.isObjectIdOrHexString(id)) {
+            throw new Error("El id del servicio no tiene un formato valido")
+        }
+
         const existingService = await this.repository.getById(id);
 
         if (!existingService) {
@@ -84,11 +86,15 @@ export default class ServicesService {
 
         const data = { ...updateData };
         delete data.id;
+        delete data._id;
 
         return this.repository.update(id, data)
     }
 
     async deleteService(id) {
+        if (!mongoose.isObjectIdOrHexString(id)) {
+            throw new Error("El id del servicio no tiene un formato valido")
+        }
         return await this.repository.delete(id)
     }
 

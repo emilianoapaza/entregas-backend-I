@@ -12,7 +12,7 @@ export const getBookings = async (req, res) => {
     } catch (error) {
         res.status(400).json({
             status: "error",
-            message: `${error}`
+            message: error.message
         })
     }
 }
@@ -28,7 +28,7 @@ export const createBooking = async (req, res) => {
     } catch (error) {
         res.status(400).json({
             status: "error",
-            message: `${error}`
+            message: error.message
         })
     }
 
@@ -53,7 +53,7 @@ export const getBookingById = async (req, res) => {
     } catch (error) {
         res.status(400).json({
             status: "error",
-            message: `${error}`
+            message: error.message
         })
     }
 }
@@ -61,16 +61,16 @@ export const getBookingById = async (req, res) => {
 export const addServiceToBooking = async (req, res) => {
     const { bid, sid } = req.params;
     try {
-        const result = await bookingServices.addServiceToBooking(Number(bid), Number(sid))
-        res.status(201).json({
+        const result = await bookingServices.addServiceToBooking(bid, sid)
+        res.status(200).json({
             status: "success",
             payload: result
         })
 
     } catch (error) {
-        res.status(404).json({
+        res.status(400).json({
             status: "error",
-            message: `${error}`
+            message: error.message
         })
     }
 }

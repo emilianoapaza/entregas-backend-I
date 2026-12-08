@@ -1,64 +1,37 @@
-import { readFile, writeFile } from "node:fs/promises"
+import { BookingModel } from "./models/booking.model.js"
 
 export default class BookingsDAO {
-    constructor() {
-        this.path = new URL("../data/bookings.json", import.meta.url)
+
+    getAll() {
+        return BookingModel.find()
     }
 
-    async getAll() {
-        try {
-            const content = await readFile(this.path, "utf-8")
-
-            if (!content.trim()) {
-                return []
-            }
-
-            return JSON.parse(content)
-        } catch (error) {
-            if (error.code === "ENOENT" || error instanceof SyntaxError) {
-                return []
-            }
-            throw error
-        }
+    getById(id) {
+        return BookingModel.findById(id)
     }
 
-    async saveAll(bookings) {
-        await writeFile(this.path, JSON.stringify(bookings, null, 2))
+    getByIdPopulate(id) {
+        return BookingModel.findById(id).populate("services.service")
     }
 
-    async getById(id) {
-        const bookings = await this.getAll()
-
-        return bookings.find(booking => booking.id === id) ?? null
+    create(bookingData) {
+        return BookingModel.create(bookingData)
     }
 
-    async create(bookingData) {
-        const bookings = await this.getAll()
-
-        bookings.push(bookingData)
-
-        await this.saveAll(bookings)
-
-        return bookingData
-    }
-
-    async update(id, updateData) {
-        const bookings = await this.getAll()
-
-        const index = bookings.findIndex(booking => booking.id === Number(id))
-
-        if (index === -1) {
-            return null
-        }
-
-        bookings[index] = {
-            ...bookings[index],
-            ...updateData,
-            id: Number(id)
-        }
-
-        await this.saveAll(bookings)
-
-        return bookings[index]
+    update(id, updateData) {
+        return BookingModel.findByIdAndUpdate(id, updateData, {
+            new: true,
+            runValidators: true
+        })
     }
 }
+
+// findByIdAndUpadate: Busca un documento por id y lo actualiza
+// id: identifica el documento
+// updateData: informacion que queres modificar
+// {} : configura el comportamiento de la actualizacion
+
+// new: true - Hace que mongoose devuelva el documento actualizado y no el documento antes de actualizarlo (false)
+// runValidator: true - Hace que se ejecuten las validacionde schema durante la actualizacion, por defecto al actualizar datos no vuelve a validar.
+
+// populate: normalmente al consultar una reserva obtenesmos los identificadores de los servicion pero cuanto utiliamos populate(services.sevice) mongoose busca los documentos referenciados y remplaza esos identificadores por sus datos.

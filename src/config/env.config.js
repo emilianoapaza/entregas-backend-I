@@ -13,7 +13,8 @@ for (const envVar of requiredVariables) {
 export const envConfig = {
     port: Number(process.env.PORT) || 8080,
     nodeEnv: process.env.NODE_ENV || "development",
-    appName: process.env.APP_NAME || "Sistema Backend"
+    appName: process.env.APP_NAME || "Sistema Backend",
+    mongoUri: process.env.MONGO_URI
 }
 
 // process es un objeto global de NodeJS que proporciona informacion y control sobre el proceso actual en el que se esta ejecutando aplicacion.

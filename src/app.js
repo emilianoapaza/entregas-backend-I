@@ -3,17 +3,26 @@ import routingDetector from "./middlewares/routing.js" // midleware propio
 
 import servicesRouter from "./routes/services.router.js"
 import bookingsRouter from "./routes/bookings.router.js"
+import viewsRouter from "./routes/views.router.js"
+
+import { engine } from "express-handlebars" // funcion encargada de compilar y transformar un archivo en HTML
 
 // Settings
 const app = express()
+app.engine("handlebars", engine()) // .engine() asocia una extensión con la funcion engine() 
+
+app.set("view engine", "handlebars") // cada vez que llames a res.render() sin escribir la extension del archivo, asuma que la extension es "handlebars" y que use el motor registrado bajo ese nombre (engine() de express-handlebars)
+app.set("views", "./src/views")
 
 // Middlewares
 app.use(express.json()) // lee el cuerpo de las peticiones y los convierte en un objeto js disponible en req.body
+app.use(express.static("./src/public")) // express.static() sirve archivos estaticos desde una carpeta del servidor al navegador
 app.use(routingDetector)
 
 // Routes
 app.use("/api/services", servicesRouter)
 app.use("/api/bookings", bookingsRouter)
+app.use("/views", viewsRouter)
 
 export default app
 

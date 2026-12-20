@@ -47,6 +47,10 @@ export const createService = async (req, res) => {
     const data = req.body
     try {
         const newService = await serviceService.createService(data)
+
+        const io = req.app.get("io")
+        io.emit("servicesUpdated")
+
         res.status(201).json({
             status: "success",
             payload: newService
@@ -73,12 +77,16 @@ export const updateService = async (req, res) => {
     try {
         const service = await serviceService.updateService(sid, updateData)
 
+
         if (!service) {
             return res.status(404).json({
                 status: "error",
                 message: "El servicio no existe"
             })
         }
+
+        const io = req.app.get("io")
+        io.emit("servicesUpdated")
 
         res.status(200).json({
             status: "Servicio actualizado",
@@ -105,6 +113,9 @@ export const deleteService = async (req, res) => {
                 message: "El servicio no existe"
             })
         }
+
+        const io = req.app.get("io")
+        io.emit("servicesUpdated")
 
         res.status(200).json({
             status: "success",

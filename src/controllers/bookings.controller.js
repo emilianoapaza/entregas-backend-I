@@ -18,9 +18,13 @@ export const getBookings = async (req, res) => {
 }
 
 export const createBooking = async (req, res) => {
-    const data = req.body
     try {
-        const newBooking = await bookingServices.createBooking(data)
+        const newBooking = await bookingServices.createBooking(req.body)
+
+        const io = req.app.get("io");
+
+        io.to("admins").emit("nuevaReserva", newBooking);
+
         res.status(201).json({
             status: "success",
             payload: newBooking

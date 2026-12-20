@@ -2,19 +2,13 @@
 
 ## Descripción
 
-Migración del Sistema Backend de Turnos y Reservas desde persistencia mediante File System hacia **MongoDB Atlas utilizando Mongoose**.
+Septimo entregable: Incorporación de vistas dinámicas y comunicación en tiempo real al Sistema Backend de Turnos y Reservas, desarrollado con Node.js y Express.
 
-Sexto entregable: API REST desarrollada con Node.js y Express, y gestiona principalmente dos recursos: **servicios** y **reservas**. En esta entrega se reemplazó el almacenamiento de datos en archivos JSON por una base de datos NoSQL, manteniendo los endpoints y el comportamiento general de la API desarrollada anteriormente.
+En esta entrega se incorporó **Express Handlebars** como motor de plantillas, permitiendo generar vistas HTML a partir de los datos de servicios almacenados en MongoDB. Se implementaron dos vistas principales: una para consultar todos los servicios y otra para visualizar únicamente aquellos que se encuentran disponibles.
 
-Para realizar la migración se incorporó **Mongoose** como ODM (Object Data Modeling), permitiendo definir esquemas, modelos y operaciones de persistencia sobre las colecciones de MongoDB.
+Además, se integró **Socket.io** para establecer comunicación en tiempo real entre el servidor y los clientes conectados. De esta manera, cuando se crea, modifica o elimina un servicio, los clientes reciben una notificación y actualizan automáticamente la información mostrada en la vista, sin necesidad de recargar la página.
 
-Se implementaron modelos independientes para `services`, `bookings` y `messages`. Además, se modificó la capa DAO para reemplazar las operaciones sobre archivos JSON por consultas y operaciones de Mongoose.
-
-En el modelo de reservas se implementó una relación mediante referencias `ObjectId` hacia los servicios, evitando almacenar los objetos completos dentro de cada reserva. También se incorporó la posibilidad de resolver estas referencias mediante `populate()`.
-
-La conexión con MongoDB Atlas se configura mediante variables de entorno, utilizando `MONGO_URI` para mantener las credenciales fuera del código fuente.
-
-La migración conserva la arquitectura en capas compuesta por **Routers, Controllers, Services, Repositories y DAO**, permitiendo reemplazar la implementación de persistencia sin modificar la lógica general de las capas superiores.
+Se mantuvo la API REST y la arquitectura en capas desarrolladas en las entregas anteriores, reutilizando los Services existentes para obtener los datos y evitando duplicar la lógica de negocio.
 
 ## Tecnologías
 
@@ -24,6 +18,10 @@ La migración conserva la arquitectura en capas compuesta por **Routers, Control
 - MongoDB Atlas
 - Mongoose
 - dotenv
+- Express Handlebars
+- Socket.io
+- HTML
+- CSS
 
 ## Instalación
 
@@ -32,10 +30,6 @@ Clonar el repositorio e instalar las dependencias:
 ```bash
 npm install
 ```
-
-Crear un archivo `.env` en la raíz del proyecto siguiendo el formato de `.env.example`, configurando la URI de conexión a MongoDB Atlas.
-
-No subir el archivo `.env` ni la carpeta `node_modules` al repositorio.
 
 ## Ejecución
 
@@ -51,9 +45,15 @@ Modo normal:
 npm start
 ```
 
-El servidor estará disponible en `http://localhost:8080` (o el puerto configurado en las variables de entorno).
+El servidor estará disponible en:
 
-La aplicación establece primero la conexión con MongoDB Atlas y, una vez confirmada, inicia el servidor Express.
+```text
+http://localhost:8080
+```
+
+El puerto puede variar según la configuración de las variables de entorno.
+
+La aplicación establece primero la conexión con MongoDB Atlas y, una vez confirmada, inicia el servidor HTTP junto con Socket.io.
 
 ## Variables de entorno
 
@@ -73,7 +73,8 @@ src/
 │   └── env.config.js
 ├── controllers/
 │   ├── bookings.controller.js
-│   └── services.controller.js
+│   ├── services.controller.js
+│   └── views.controller.js
 ├── services/
 │   ├── bookings.service.js
 │   └── services.service.js
@@ -91,12 +92,21 @@ src/
 │   └── routing.js
 ├── routes/
 │   ├── bookings.router.js
-│   └── services.router.js
-├── data/
-│   ├── bookings.json
-│   └── services.json
+│   ├── services.router.js
+│   └── views.router.js
+├── views/
+│   ├── layouts/
+│   │   └── main.handlebars
+│   ├── services.handlebars
+│   └── availability.handlebars
+├── public/
+│   ├── css/
+│   │   └── styles.css
+│   └── js/
+│       └── socket.js
 ├── app.js
 └── server.js
+
 package.json
 package-lock.json
 .env.example
@@ -104,186 +114,88 @@ package-lock.json
 README.md
 ```
 
-Los archivos JSON que permanecen en `src/data/` corresponden a la implementación anterior con File System y ya no intervienen en la persistencia actual.
+---
+
+## Vistas con Handlebars
+
+Se incorporó **Express Handlebars** como motor de plantillas para generar vistas HTML dinámicas utilizando los datos obtenidos desde MongoDB.
+
+Las vistas implementadas son:
+
+- `main.handlebars`: layout principal que contiene la estructura HTML común de la aplicación, los estilos y la carga de los scripts del cliente.
+- `services.handlebars`: muestra todos los servicios registrados.
+- `availability.handlebars`: muestra únicamente los servicios que se encuentran disponibles.
+
+### Rutas disponibles
+
+| **Método HTTP** | **Ruta**              | **Descripción**                                   |
+| --------------- | --------------------- | ------------------------------------------------- |
+| GET             | `/views/services`     | Renderiza la vista con todos los servicios.       |
+| GET             | `/views/availability` | Renderiza la vista con los servicios disponibles. |
+
+El `views.controller.js` se encarga de solicitar los datos mediante `ServicesService` y enviarlos a las vistas utilizando `res.render()`.
+
+Para evitar duplicar la lógica de negocio, las consultas reutilizan los métodos existentes de la capa Service.
+
+Los archivos estáticos, como las hojas de estilo CSS y los scripts JavaScript, se sirven mediante el middleware `express.static()` desde `src/public/`.
 
 ---
 
-## Recursos de la API
+## Comunicación en tiempo real con Socket.io
 
-### 1. Servicios (`/api/services`)
+Se integró **Socket.io** para establecer comunicación bidireccional entre el servidor y los clientes conectados.
 
-Cada servicio contiene:
+La configuración se realiza en `server.js`, donde se crea un servidor HTTP a partir de la aplicación Express y se inicializa una instancia de Socket.io.
 
-- `_id` (identificador generado automáticamente por MongoDB mediante ObjectId).
-- `name`
-- `description`
-- `duration`
-- `price`
-- `category`
-- `available`
-- `createdAt` y `updatedAt` (generados automáticamente mediante timestamps de Mongoose).
+La instancia se comparte con la aplicación mediante `app.set("io", io)`, permitiendo que los Controllers puedan emitir eventos cuando se producen determinadas operaciones.
 
-Los datos se almacenan en la colección `services` de MongoDB Atlas.
+### Actualización de servicios
 
-#### Endpoints disponibles
+Se implementó el evento `servicesUpdated`, que se emite cuando se crea, modifica o elimina correctamente un servicio.
 
-| **Método HTTP** | **Ruta**             | **Descripción**                                                |
-| --------------- | -------------------- | -------------------------------------------------------------- |
-| GET             | `/api/services`      | Devuelve todos los servicios (soporta query params)            |
-| GET             | `/api/services/:sid` | Devuelve un servicio específico por ID                         |
-| POST            | `/api/services`      | Crea un nuevo servicio (valida los campos mediante el esquema) |
-| PUT             | `/api/services/:sid` | Actualiza un servicio (el ID no se puede modificar)            |
-| DELETE          | `/api/services/:sid` | Elimina un servicio por ID                                     |
+El flujo de actualización funciona de la siguiente manera:
 
-#### Filtros disponibles
+1. Se realiza una operación sobre los servicios mediante la API REST.
+2. El Controller ejecuta la operación correspondiente a través de `ServicesService`.
+3. Si la operación se completa correctamente, el Controller obtiene la instancia de Socket.io y emite el evento `servicesUpdated`.
+4. Los clientes conectados reciben la notificación.
+5. El script `socket.js` identifica qué vista está consultando cada cliente.
+6. El navegador realiza una nueva solicitud a la API REST para obtener los datos actualizados y vuelve a renderizar el contenido de la vista.
 
-El endpoint `GET /api/services` permite filtrar los servicios mediante query params:
+El evento funciona como una notificación de cambios. Los datos no se envían directamente mediante Socket.io, sino que se vuelven a consultar desde la API REST, manteniendo a MongoDB como fuente de información.
 
-- Por categoría: `?category=barba`
-- Por disponibilidad: `?available=true`
-- Combinando ambos filtros: `?category=barba&available=true`
+Según la vista activa, se ejecutan las siguientes consultas:
 
-#### Ejemplo de creación de un servicio (`POST /api/services`)
+- `/views/services`: realiza una solicitud a `GET /api/services` para obtener todos los servicios.
+- `/views/availability`: realiza una solicitud a `GET /api/services?available=true` para obtener únicamente los servicios disponibles.
 
-```json
-{
-   "name": "Corte de cabello",
-   "description": "Corte clásico",
-   "duration": 30,
-   "price": 5000,
-   "category": "barba",
-   "available": true
-}
-```
-
----
-
-### 2. Reservas (`/api/bookings`)
-
-Cada reserva contiene:
-
-- `_id` (identificador generado automáticamente por MongoDB mediante ObjectId).
-- `clientName`
-- `clientEmail`
-- `date`
-- `time`
-- `status`
-- `services` (array de subdocumentos que contienen una referencia al servicio mediante ObjectId y su correspondiente `quantity`).
-- `createdAt` y `updatedAt` (generados automáticamente mediante timestamps de Mongoose).
-
-Los datos se almacenan en la colección `bookings` de MongoDB Atlas.
-
-#### Relación entre reservas y servicios
-
-En lugar de almacenar los objetos completos de los servicios dentro de una reserva, se utilizan referencias mediante `ObjectId`.
-
-La estructura definida en el esquema de Mongoose es:
-
-```javascript
-services: [
-   {
-      service: {
-         type: mongoose.Schema.Types.ObjectId,
-         ref: "services",
-      },
-      quantity: {
-         type: Number,
-         default: 1,
-      },
-   },
-];
-```
-
-De esta manera, cada reserva almacena únicamente el identificador del servicio asociado y su cantidad.
-
-Cuando se agrega un servicio que ya existe en la reserva, se incrementa su `quantity` en lugar de generar una nueva entrada.
-
-Además, se implementó un método auxiliar `getByIdPopulate()` en el DAO y su correspondiente delegación en el Repository, utilizando `populate("services.service")` para resolver las referencias y obtener los documentos completos de los servicios relacionados.
-
-#### Endpoints disponibles
-
-| **Método HTTP** | **Ruta**                           | **Descripción**                                                                |
-| --------------- | ---------------------------------- | ------------------------------------------------------------------------------ |
-| GET             | `/api/bookings/`                   | Devuelve todas las reservas                                                    |
-| POST            | `/api/bookings`                    | Crea una nueva reserva (puede iniciarse con `services` vacío)                  |
-| GET             | `/api/bookings/:bid`               | Devuelve una reserva específica por ID                                         |
-| POST            | `/api/bookings/:bid/services/:sid` | Agrega un servicio a una reserva existente (valida que ambos recursos existan) |
-
-#### Ejemplo de creación de una reserva (`POST /api/bookings`)
-
-```json
-{
-   "clientName": "Juan Pérez",
-   "clientEmail": "juan.perez@email.com",
-   "date": "2026-11-20",
-   "time": "15:30",
-   "status": "pending",
-   "services": []
-}
-```
-
-Cuando se agregan servicios, cada elemento del array tiene la siguiente estructura:
-
-```json
-{
-   "service": "675a12345678901234567890",
-   "quantity": 1
-}
-```
-
-El valor de `service` corresponde al ObjectId de un documento existente en la colección `services`.
-
----
-
-### 3. Mensajes (`messages`)
-
-Se incorporó el modelo `message.model.js` de Mongoose para definir la estructura de los documentos correspondientes al recurso `messages`.
-
-Cada mensaje contiene:
-
-- `_id` (identificador generado automáticamente por MongoDB).
-- `user`
-- `message`
-- `createdAt` y `updatedAt` (generados automáticamente mediante timestamps de Mongoose).
-
-El modelo define el esquema y permite establecer la estructura de los documentos que se almacenan en la colección `messages`.
-
-En esta entrega se encuentra definido el modelo de datos, pero no se implementaron endpoints ni las restantes capas de acceso para este recurso.
-
----
+De esta manera, las vistas reflejan los cambios realizados sin necesidad de recargar la página y cada cliente actualiza únicamente la vista que está visualizando.
 
 ## Arquitectura y Organización
 
-El proyecto mantiene una arquitectura en capas que separa las responsabilidades de la aplicación y establece un flujo unidireccional de comunicación:
+El proyecto conserva la arquitectura en capas implementada en las entregas anteriores, manteniendo la separación de responsabilidades:
 
 ```text
 Router → Controller → Service → Repository → DAO → Mongoose Model → MongoDB Atlas
 ```
 
-Cada capa cumple una función específica:
+Para incorporar las nuevas funcionalidades se añadieron los siguientes componentes:
 
-- **Routers (`services.router.js`, `bookings.router.js`):** definen los endpoints de la API y los conectan con sus respectivos Controllers. No contienen lógica de negocio ni acceden directamente a los datos.
+- **Views Controller (`views.controller.js`):** se encarga de obtener los datos necesarios mediante los Services y enviarlos a las plantillas Handlebars utilizando `res.render()`.
 
-- **Controllers (`services.controller.js`, `bookings.controller.js`):** gestionan las solicitudes HTTP. Reciben los datos de `req.params`, `req.query` y `req.body`, invocan los métodos correspondientes de los Services y construyen las respuestas mediante `res.status().json()`.
+- **Views Router (`views.router.js`):** define las rutas correspondientes a las vistas HTML y las conecta con sus respectivos Controllers.
 
-- **Services (`services.service.js`, `bookings.service.js`):** contienen la lógica de negocio de la aplicación. Se encargan de las validaciones, filtros y operaciones propias de cada recurso. En el caso de las reservas, también gestionan la asociación de servicios mediante sus identificadores y el incremento de `quantity` cuando se agrega un servicio que ya existe en la reserva. No conocen los objetos `req` ni `res` y delegan el acceso a los datos en los Repositories.
+- **Vistas (`src/views/`):** contienen las plantillas Handlebars utilizadas para generar las páginas HTML. Se utiliza un layout principal para mantener una estructura común entre las distintas vistas.
 
-- **Repositories (`services.repository.js`, `bookings.repository.js`):** proporcionan una interfaz de acceso a los datos y delegan las operaciones de persistencia a los DAO correspondientes. No contienen reglas de negocio ni implementan directamente las consultas a MongoDB. También permiten desacoplar las capas superiores de la tecnología de persistencia utilizada.
+- **Archivos estáticos (`src/public/`):** contienen los recursos utilizados por el cliente, como los estilos CSS y el script `socket.js`, encargado de establecer la conexión con Socket.io, escuchar eventos y actualizar las vistas.
 
-- **DAO (`services.dao.js`, `bookings.dao.js`):** encapsulan el acceso directo a la base de datos mediante Mongoose. Implementan las operaciones de lectura, búsqueda, creación, actualización y eliminación de documentos según las necesidades de cada recurso. También contienen métodos auxiliares, como `getByIdPopulate()`, que permite resolver las referencias entre reservas y servicios mediante Mongoose.
+- **Socket.io (`server.js`):** configura la comunicación en tiempo real sobre el servidor HTTP. Permite gestionar las conexiones de los clientes, las salas y la emisión de eventos.
 
-- **Modelos (`src/dao/models/`):** definen los esquemas y modelos de Mongoose que representan la estructura de los documentos almacenados en MongoDB. Se implementaron tres modelos independientes:
-   - `service.model.js`: define la estructura de los servicios.
-   - `booking.model.js`: define la estructura de las reservas y las referencias ObjectId hacia los servicios.
-   - `message.model.js`: define la estructura de los mensajes.
+- **Controllers de servicios:** incorporan la emisión del evento `servicesUpdated` después de completar correctamente las operaciones de creación, modificación y eliminación de servicios. Para ello, utilizan la instancia de Socket.io compartida mediante `app.set("io", io)`.
 
-- **Persistencia (MongoDB Atlas):** reemplaza los archivos JSON utilizados anteriormente por colecciones en una base de datos NoSQL. Las colecciones `services`, `bookings` y `messages` almacenan los documentos correspondientes a cada modelo. Los archivos JSON anteriores permanecen en el proyecto como archivos de la implementación inicial, pero ya no participan en las operaciones de persistencia.
+- **Inicialización (`app.js` y `server.js`):** `app.js` configura Express, registra los middlewares, establece Handlebars como motor de plantillas y monta las rutas de la API y de las vistas. `server.js` establece la conexión con MongoDB Atlas e inicia el servidor HTTP junto con Socket.io.
 
-- **Configuración (`env.config.js`, `database.config.js`):** gestionan las variables de entorno mediante `dotenv` y establecen la conexión con MongoDB Atlas utilizando la variable `MONGO_URI`. La configuración verifica que exista una URI de conexión antes de intentar establecerla.
-
-- **Inicialización (`app.js`, `server.js`):** `app.js` configura Express, registra los middlewares y monta las rutas de la API. `server.js` se encarga de iniciar la conexión con MongoDB Atlas y, una vez establecida correctamente, poner en funcionamiento el servidor.
-
-Esta separación permite mantener la lógica de negocio y las rutas independientes de la implementación de persistencia. De esta manera, las operaciones que anteriormente se realizaban sobre archivos JSON ahora se ejecutan sobre documentos de MongoDB mediante Mongoose, conservando la organización general y el comportamiento externo de la API.
+La incorporación de estas funcionalidades permite ampliar el backend existente con generación de vistas HTML y comunicación en tiempo real, reutilizando las capas y funcionalidades desarrolladas anteriormente sin modificar la lógica de negocio ni los endpoints de la API REST.
 
 ---
 

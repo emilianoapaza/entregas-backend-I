@@ -1,0 +1,31 @@
+<h2>Servicios disponibles</h2>
+
+{{#if services.length}}
+
+<section class="services-container" id="availability-container">
+
+    {{#each services}}
+
+    <article class="service-card">
+        <h3>{{this.name}}</h3>
+
+        <p>{{this.description}}</p>
+
+        <p>Duración: {{this.duration}} minutos</p>
+
+        <p>Precio: ${{this.price}}</p>
+
+        <p>Categoría: {{this.category}}</p>
+
+        <p>Estado: Disponible</p>
+    </article>
+
+    {{/each}}
+
+</section>
+
+{{else}}
+
+<p>Actualmente no hay servicios disponibles.</p>
+
+{{/if}}

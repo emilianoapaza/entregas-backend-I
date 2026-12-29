@@ -14,5 +14,3 @@ export const connectDB = async () => {
         process.exit(1)
     }
 }
-
-// mongoose.connect() - Esta funcion establece la conexion entre la app node.js y mongoDB

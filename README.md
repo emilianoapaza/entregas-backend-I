@@ -2,13 +2,9 @@
 
 ## Descripción
 
-Septimo entregable: Incorporación de vistas dinámicas y comunicación en tiempo real al Sistema Backend de Turnos y Reservas, desarrollado con Node.js y Express.
+Sistema backend de turnos y reservas desarrollado con Node.js, Express y MongoDB Atlas. La aplicación expone una API REST para administrar servicios y reservas, mantiene una arquitectura en capas e incorpora vistas dinámicas con Handlebars y actualizaciones en tiempo real mediante Socket.io.
 
-En esta entrega se incorporó **Express Handlebars** como motor de plantillas, permitiendo generar vistas HTML a partir de los datos de servicios almacenados en MongoDB. Se implementaron dos vistas principales: una para consultar todos los servicios y otra para visualizar únicamente aquellos que se encuentran disponibles.
-
-Además, se integró **Socket.io** para establecer comunicación en tiempo real entre el servidor y los clientes conectados. De esta manera, cuando se crea, modifica o elimina un servicio, los clientes reciben una notificación y actualizan automáticamente la información mostrada en la vista, sin necesidad de recargar la página.
-
-Se mantuvo la API REST y la arquitectura en capas desarrolladas en las entregas anteriores, reutilizando los Services existentes para obtener los datos y evitando duplicar la lógica de negocio.
+Octavo entregable: Se incorporan consultas avanzadas de servicios (filtros, paginación y ordenamiento), validaciones de entrada reutilizables con Zod y recuperación de servicios relacionados a una reserva mediante `populate()` de Mongoose.
 
 ## Tecnologías
 
@@ -17,186 +13,281 @@ Se mantuvo la API REST y la arquitectura en capas desarrolladas en las entregas 
 - JavaScript (ES Modules)
 - MongoDB Atlas
 - Mongoose
+- Zod
 - dotenv
 - Express Handlebars
 - Socket.io
-- HTML
-- CSS
+- HTML y CSS
 
-## Instalación
+## Instalación y ejecución
 
-Clonar el repositorio e instalar las dependencias:
+1. Clonar el repositorio e ingresar a la carpeta del proyecto.
+2. Instalar las dependencias:
 
-```bash
-npm install
-```
+   ```bash
+   npm install
+   ```
 
-## Ejecución
+3. Crear un archivo `.env` a partir de `.env.example` y completar la URI de conexión a MongoDB Atlas.
+4. Iniciar el servidor en modo desarrollo:
 
-Modo desarrollo:
+   ```bash
+   npm run dev
+   ```
 
-```bash
-npm run dev
-```
+   Para iniciar en modo normal:
 
-Modo normal:
+   ```bash
+   npm start
+   ```
 
-```bash
-npm start
-```
-
-El servidor estará disponible en:
-
-```text
-http://localhost:8080
-```
-
-El puerto puede variar según la configuración de las variables de entorno.
-
-La aplicación establece primero la conexión con MongoDB Atlas y, una vez confirmada, inicia el servidor HTTP junto con Socket.io.
+La aplicación se inicia en el puerto configurado en `PORT` (8080 por defecto en el archivo de ejemplo). Primero establece la conexión con MongoDB Atlas y luego inicia el servidor HTTP con Socket.io.
 
 ## Variables de entorno
 
-| **Variable** | **Descripción**                 |
-| ------------ | ------------------------------- |
-| PORT         | Puerto de ejecución             |
-| NODE_ENV     | Entorno de ejecución            |
-| APP_NAME     | Nombre del proyecto             |
-| MONGO_URI    | URI de conexión a MongoDB Atlas |
+| Variable    | Descripción                          |
+| ----------- | ------------------------------------ |
+| `PORT`      | Puerto donde se ejecuta el servidor. |
+| `NODE_ENV`  | Entorno de ejecución.                |
+| `APP_NAME`  | Nombre de la aplicación.             |
+| `MONGO_URI` | URI de conexión a MongoDB Atlas.     |
 
-## Estructura del proyecto
+No se deben publicar credenciales reales ni el archivo `.env`. El repositorio incluye `.env.example` con valores ilustrativos.
+
+## Arquitectura
+
+El proyecto conserva la separación de responsabilidades desarrollada durante las entregas anteriores:
+
+```text
+Routes → Middlewares → Controllers → Services → Repositories → DAO → Models → MongoDB
+```
+
+- **Routes:** definen los endpoints y encadenan los middlewares correspondientes.
+- **Middlewares:** validan los datos de entrada mediante esquemas de Zod antes de ejecutar los controladores.
+- **Controllers:** reciben las peticiones y construyen las respuestas HTTP.
+- **Services:** aplican reglas de negocio y construyen los filtros, opciones de paginación y ordenamiento.
+- **Repositories:** conectan la capa de negocio con los DAO.
+- **DAO:** ejecutan las consultas mediante Mongoose.
+- **Models:** definen la estructura de los documentos y las referencias entre colecciones.
+
+## API REST
+
+Todas las rutas de la API utilizan el prefijo `/api`.
+
+### Servicios
+
+| Método | Endpoint             | Descripción                                             |
+| ------ | -------------------- | ------------------------------------------------------- |
+| GET    | `/api/services`      | Lista servicios con filtros, paginación y ordenamiento. |
+| GET    | `/api/services/:sid` | Obtiene un servicio por su identificador.               |
+| POST   | `/api/services`      | Crea un servicio.                                       |
+| PUT    | `/api/services/:sid` | Actualiza parcialmente un servicio.                     |
+| DELETE | `/api/services/:sid` | Elimina un servicio.                                    |
+
+#### Consultas, filtros y paginación
+
+`GET /api/services` admite los siguientes query params:
+
+| Parámetro   | Descripción                               | Valores                   |
+| ----------- | ----------------------------------------- | ------------------------- |
+| `category`  | Filtra por categoría.                     | Texto.                    |
+| `available` | Filtra por disponibilidad.                | `true` o `false`.         |
+| `page`      | Número de página.                         | Entero mayor o igual a 1. |
+| `limit`     | Cantidad máxima de resultados por página. | Entero entre 1 y 100.     |
+| `sortBy`    | Campo de ordenamiento.                    | `price` o `duration`.     |
+| `order`     | Dirección del ordenamiento.               | `asc` o `desc`.           |
+
+Valores predeterminados: `page=1`, `limit=10`, `sortBy=price` y `order=asc`. Los parámetros pueden combinarse en una misma consulta.
+
+Ejemplos:
+
+```http
+GET /api/services
+GET /api/services?category=peluqueria
+GET /api/services?available=true
+GET /api/services?page=2&limit=5
+GET /api/services?sortBy=duration&order=desc
+GET /api/services?category=peluqueria&available=true&page=1&limit=10&sortBy=price&order=asc
+```
+
+La respuesta exitosa contiene el array de servicios en `payload` y los metadatos de paginación al mismo nivel:
+
+```json
+{
+   "status": "success",
+   "payload": [],
+   "total": 25,
+   "page": 1,
+   "limit": 10,
+   "totalPages": 3,
+   "hasPrevPage": false,
+   "hasNextPage": true
+}
+```
+
+`total` cuenta todos los documentos que coinciden con los filtros, independientemente de la página solicitada. Cuando no hay coincidencias, `payload` es un array vacío y `total` y `totalPages` valen `0`.
+
+Los valores no admitidos, los parámetros desconocidos y los límites fuera del rango permitido producen una respuesta HTTP `400` con información de validación. Por ejemplo, `GET /api/services?limit=150` es inválida porque supera el máximo de 100 resultados.
+
+#### Crear un servicio
+
+`POST /api/services` recibe todos los campos del servicio:
+
+```json
+{
+   "name": "Corte clásico",
+   "description": "Corte de cabello tradicional",
+   "duration": 30,
+   "price": 6000,
+   "category": "peluqueria",
+   "available": true
+}
+```
+
+La duración debe ser un entero positivo, el precio no puede ser negativo y `available` debe ser un booleano. Por ejemplo, un body con `"price": -500` o `"available": "true"` será rechazado con HTTP `400`.
+
+#### Actualizar un servicio
+
+`PUT /api/services/:sid` acepta una actualización parcial. Solo deben enviarse los campos que se desean modificar:
+
+```json
+{
+   "price": 7500,
+   "available": false
+}
+```
+
+No se aceptan cuerpos vacíos, campos ajenos al esquema ni modificaciones de `id` o `_id`. El parámetro `sid` debe tener formato ObjectId.
+
+### Reservas
+
+| Método | Endpoint                           | Descripción                                                                                   |
+| ------ | ---------------------------------- | --------------------------------------------------------------------------------------------- |
+| GET    | `/api/bookings`                    | Lista las reservas.                                                                           |
+| POST   | `/api/bookings`                    | Crea una reserva.                                                                             |
+| GET    | `/api/bookings/:bid`               | Obtiene una reserva con los datos completos de sus servicios asociados mediante `populate()`. |
+| POST   | `/api/bookings/:bid/services/:sid` | Asocia un servicio a una reserva.                                                             |
+
+#### Crear una reserva
+
+`POST /api/bookings` recibe los datos del cliente, la fecha y la hora:
+
+```json
+{
+   "clientName": "Juan Pérez",
+   "clientEmail": "juan@gmail.com",
+   "date": "2027-01-15",
+   "time": "15:30"
+}
+```
+
+La fecha debe respetar el formato `YYYY-MM-DD` y corresponder a una fecha válida. La hora debe utilizar el formato de 24 horas `HH:mm`. El servidor establece el estado inicial `pending` y crea la reserva con `services: []`; esos campos no se reciben desde el cliente. Un email inválido o una fecha inexistente, por ejemplo `2027-02-30`, produce HTTP `400`.
+
+#### Asociar un servicio a una reserva
+
+Para asociar un servicio se envían los identificadores ObjectId en la URL:
+
+```http
+POST /api/bookings/65a123456789abcdef123456/services/65b123456789abcdef123456
+```
+
+La aplicación valida el formato de ambos identificadores y comprueba que la reserva y el servicio existan. Si el servicio todavía no está asociado, se agrega con cantidad `1`. Si ya existe en la reserva, se incrementa su cantidad.
+
+#### Consultar una reserva con populate
+
+`GET /api/bookings/:bid` recupera la reserva y reemplaza la referencia de cada servicio por el documento relacionado mediante `populate("services.service")`.
+
+La información relacionada se devuelve conservando la cantidad asociada, por ejemplo:
+
+```json
+{
+   "status": "success",
+   "payload": {
+      "_id": "65a123456789abcdef123456",
+      "clientName": "Juan Pérez",
+      "clientEmail": "juan@gmail.com",
+      "date": "2027-01-15",
+      "time": "15:30",
+      "status": "pending",
+      "services": [
+         {
+            "service": {
+               "_id": "65b123456789abcdef123456",
+               "name": "Corte clásico",
+               "description": "Corte de cabello tradicional",
+               "duration": 30,
+               "price": 6000,
+               "category": "peluqueria",
+               "available": true
+            },
+            "quantity": 2
+         }
+      ]
+   }
+}
+```
+
+`populate()` permite consultar los datos relacionados, pero no almacena una copia del servicio dentro de la reserva. En MongoDB se conserva la referencia ObjectId y su cantidad.
+
+## Validaciones y manejo de errores
+
+Los esquemas de Zod se encuentran en `src/validations/` y se aplican mediante el middleware reutilizable `validate`.
+
+- **Servicios:** se validan los campos y tipos requeridos al crear. Al actualizar, los campos son opcionales, pero debe enviarse al menos uno. También se valida el formato de `sid`.
+- **Reservas:** se valida el nombre, el formato del correo, la fecha y la hora. El estado inicial y el array de servicios se establecen en la capa Service.
+- **Asociaciones:** se valida el formato de `bid` y `sid`; la capa Service comprueba la existencia de ambos documentos antes de asociarlos.
+
+Códigos de respuesta relevantes:
+
+| Código | Uso                                                     |
+| ------ | ------------------------------------------------------- |
+| `200`  | Consulta o actualización exitosa.                       |
+| `201`  | Recurso creado correctamente.                           |
+| `400`  | Body, query param o identificador con formato inválido. |
+| `404`  | El identificador es válido, pero el recurso no existe.  |
+
+Los errores de validación incluyen el detalle de los campos que no cumplen el esquema. Los datos inválidos no llegan a las operaciones de persistencia.
+
+## Vistas con Handlebars y actualización en tiempo real
+
+Se mantienen las vistas:
+
+| Método | Ruta                  | Descripción                                                          |
+| ------ | --------------------- | -------------------------------------------------------------------- |
+| GET    | `/views/services`     | Muestra la primera página de servicios (10 por defecto).             |
+| GET    | `/views/availability` | Muestra la primera página de servicios disponibles (10 por defecto). |
+
+Socket.io emite el evento `servicesUpdated` después de crear, modificar o eliminar un servicio. Los clientes reciben la notificación y vuelven a consultar `GET /api/services` o `GET /api/services?available=true`, según la vista que estén visualizando.
+
+La API devuelve los servicios directamente como array en `payload`, por lo que el script del cliente puede renderizar los resultados sin depender del objeto de metadatos de paginación.
+
+## Estructura principal del proyecto
 
 ```text
 src/
 ├── config/
-│   ├── database.config.js
-│   └── env.config.js
 ├── controllers/
-│   ├── bookings.controller.js
-│   ├── services.controller.js
-│   └── views.controller.js
-├── services/
-│   ├── bookings.service.js
-│   └── services.service.js
-├── repositories/
-│   ├── bookings.repository.js
-│   └── services.repository.js
 ├── dao/
-│   ├── models/
-│   │   ├── booking.model.js
-│   │   ├── message.model.js
-│   │   └── service.model.js
-│   ├── bookings.dao.js
-│   └── services.dao.js
+│   └── models/
 ├── middlewares/
-│   └── routing.js
+├── repositories/
 ├── routes/
-│   ├── bookings.router.js
-│   ├── services.router.js
-│   └── views.router.js
+├── services/
+├── validations/
 ├── views/
-│   ├── layouts/
-│   │   └── main.handlebars
-│   ├── services.handlebars
-│   └── availability.handlebars
+│   └── layouts/
 ├── public/
 │   ├── css/
-│   │   └── styles.css
 │   └── js/
-│       └── socket.js
 ├── app.js
 └── server.js
 
-package.json
-package-lock.json
 .env.example
 .gitignore
+package.json
 README.md
 ```
 
 ---
 
-## Vistas con Handlebars
-
-Se incorporó **Express Handlebars** como motor de plantillas para generar vistas HTML dinámicas utilizando los datos obtenidos desde MongoDB.
-
-Las vistas implementadas son:
-
-- `main.handlebars`: layout principal que contiene la estructura HTML común de la aplicación, los estilos y la carga de los scripts del cliente.
-- `services.handlebars`: muestra todos los servicios registrados.
-- `availability.handlebars`: muestra únicamente los servicios que se encuentran disponibles.
-
-### Rutas disponibles
-
-| **Método HTTP** | **Ruta**              | **Descripción**                                   |
-| --------------- | --------------------- | ------------------------------------------------- |
-| GET             | `/views/services`     | Renderiza la vista con todos los servicios.       |
-| GET             | `/views/availability` | Renderiza la vista con los servicios disponibles. |
-
-El `views.controller.js` se encarga de solicitar los datos mediante `ServicesService` y enviarlos a las vistas utilizando `res.render()`.
-
-Para evitar duplicar la lógica de negocio, las consultas reutilizan los métodos existentes de la capa Service.
-
-Los archivos estáticos, como las hojas de estilo CSS y los scripts JavaScript, se sirven mediante el middleware `express.static()` desde `src/public/`.
-
----
-
-## Comunicación en tiempo real con Socket.io
-
-Se integró **Socket.io** para establecer comunicación bidireccional entre el servidor y los clientes conectados.
-
-La configuración se realiza en `server.js`, donde se crea un servidor HTTP a partir de la aplicación Express y se inicializa una instancia de Socket.io.
-
-La instancia se comparte con la aplicación mediante `app.set("io", io)`, permitiendo que los Controllers puedan emitir eventos cuando se producen determinadas operaciones.
-
-### Actualización de servicios
-
-Se implementó el evento `servicesUpdated`, que se emite cuando se crea, modifica o elimina correctamente un servicio.
-
-El flujo de actualización funciona de la siguiente manera:
-
-1. Se realiza una operación sobre los servicios mediante la API REST.
-2. El Controller ejecuta la operación correspondiente a través de `ServicesService`.
-3. Si la operación se completa correctamente, el Controller obtiene la instancia de Socket.io y emite el evento `servicesUpdated`.
-4. Los clientes conectados reciben la notificación.
-5. El script `socket.js` identifica qué vista está consultando cada cliente.
-6. El navegador realiza una nueva solicitud a la API REST para obtener los datos actualizados y vuelve a renderizar el contenido de la vista.
-
-El evento funciona como una notificación de cambios. Los datos no se envían directamente mediante Socket.io, sino que se vuelven a consultar desde la API REST, manteniendo a MongoDB como fuente de información.
-
-Según la vista activa, se ejecutan las siguientes consultas:
-
-- `/views/services`: realiza una solicitud a `GET /api/services` para obtener todos los servicios.
-- `/views/availability`: realiza una solicitud a `GET /api/services?available=true` para obtener únicamente los servicios disponibles.
-
-De esta manera, las vistas reflejan los cambios realizados sin necesidad de recargar la página y cada cliente actualiza únicamente la vista que está visualizando.
-
-## Arquitectura y Organización
-
-El proyecto conserva la arquitectura en capas implementada en las entregas anteriores, manteniendo la separación de responsabilidades:
-
-```text
-Router → Controller → Service → Repository → DAO → Mongoose Model → MongoDB Atlas
-```
-
-Para incorporar las nuevas funcionalidades se añadieron los siguientes componentes:
-
-- **Views Controller (`views.controller.js`):** se encarga de obtener los datos necesarios mediante los Services y enviarlos a las plantillas Handlebars utilizando `res.render()`.
-
-- **Views Router (`views.router.js`):** define las rutas correspondientes a las vistas HTML y las conecta con sus respectivos Controllers.
-
-- **Vistas (`src/views/`):** contienen las plantillas Handlebars utilizadas para generar las páginas HTML. Se utiliza un layout principal para mantener una estructura común entre las distintas vistas.
-
-- **Archivos estáticos (`src/public/`):** contienen los recursos utilizados por el cliente, como los estilos CSS y el script `socket.js`, encargado de establecer la conexión con Socket.io, escuchar eventos y actualizar las vistas.
-
-- **Socket.io (`server.js`):** configura la comunicación en tiempo real sobre el servidor HTTP. Permite gestionar las conexiones de los clientes, las salas y la emisión de eventos.
-
-- **Controllers de servicios:** incorporan la emisión del evento `servicesUpdated` después de completar correctamente las operaciones de creación, modificación y eliminación de servicios. Para ello, utilizan la instancia de Socket.io compartida mediante `app.set("io", io)`.
-
-- **Inicialización (`app.js` y `server.js`):** `app.js` configura Express, registra los middlewares, establece Handlebars como motor de plantillas y monta las rutas de la API y de las vistas. `server.js` establece la conexión con MongoDB Atlas e inicia el servidor HTTP junto con Socket.io.
-
-La incorporación de estas funcionalidades permite ampliar el backend existente con generación de vistas HTML y comunicación en tiempo real, reutilizando las capas y funcionalidades desarrolladas anteriormente sin modificar la lógica de negocio ni los endpoints de la API REST.
-
----
-
-**Proyecto desarrollado como parte del módulo Backend de Coderhouse.**
+Proyecto desarrollado como parte del módulo Backend de Coderhouse.

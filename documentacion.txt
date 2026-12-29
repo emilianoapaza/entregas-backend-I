@@ -1,0 +1,198 @@
+Documentacion Tecnica del Proyecto:
+
+El proyecto utiliza: Node.js como entorno de ejecucion, express para crear el servidor y las rutas, mongodb atlas como base de datos, mongoose como herramienta para comunicarse con mongodb, un arquitectura separada en controllers, services, repositories, dao y models
+
+Antes almacenabamos la informacion de servicios y reservas en archivos.js, eso esta bien para empezar y entender lo demas pero en la practica real vamos a utilizar bases de datos.
+por ejemplo al obtener servicios, teniamos que leer el archivo, convertirlo a objeto, y trabajar ese objeto para devolver lo que queremos. Ahora con una base de datos como mongodb que es una db no relacional las operaciones de almacenamiento las realiza mongodb. Nosotros utilizamos mongoose desde node.js para interactuar con mongodb
+
+moongose: es una biblioteca de Node.js que permite trabajar con MongoDB de una manera estructurada. MongoDB almacena informacion en documentos BSON, una representacion binaria de documentos similares a JSON.
+
+Mongoose agrega una capa de abstraccion que permite definir estructuras para los documentos, validar informacion, crear, consultar, actualizar y eliminar documentos, establecer relaciones entre documentos, trabajar con los resultados mediante objetos de Mongoose
+
+app.js es el archivo principal.
+entre lo mas importante destaco la funcion express para crear el servidor HTTP y definir las rutas, se hace una instancia de esa funcion y se la almacena en la variable app para despues exportarla a otros archivo que lo necesiten.
+
+engine() y app.engine()
+engine crea y devuelve el callback o funcion encargada de renderizar las plantillas y app.engine() la registra bajo una extension, en esta caso "handlebars".
+conceptualmente la guarda como clave valor:
+app.engines = {
+    'handlebars': motorHandlebars
+};
+
+app.set("view engine", "handlebars")
+Le dice a Express qué extensión usar por defecto cuando hacés res.render('perfil') sin escribir .handlebars. Asi usa el motor registrado bajo ese nombre, en el ejemplo anterior sera motorHandlebars de 'handlebars'.
+
+app.set("views", "./src/views")
+Cambia la configuracion por defecto para que al renderizar vistas las busque la carptea views en la carpeta principal sino en src/
+
+app.use(express.json())
+Lee el cuerpo de las peticiones, los convierte en objetos js y los deja disponibles en req.body
+
+app.use(express.static("./src/public"))
+exprss.static() sirve archivos estaticos desde una carpeta del servidor al navegador para que si el navegador solicita algun archivo estatico(css, js, img) express.static los busca bajo el prefijo definido ("./src/public") y los devuelve
+
+app.use(routingDetector)
+Ejecuta un midleware propio que cree antes para mostrar el path de las peticiones.
+
+Luego defino las rutas de mi proyecto:
+app.use(path, router)
+
+app.use("/api/services", servicesRouter)
+app.use("/api/bookings", bookingsRouter)
+app.use("/views", viewsRouter)
+
+finalmente exporto la instancia de app (el servidor http)
+
+
+server.js
+import:
+    app: intancia del servidor http
+    envConfig:
+        Es un objeto que se importa de archivo config/env.config.js
+
+        Importa dotenv que es una dependencia que lee las variables definidas en un archivo .env y las incorpora al objeto process.env.
+
+        process es un objeto global de NodeJs que proporciona informacion y control sobre el proceso actual en el que se esta ejecutando la aplicacion.
+
+        process.env es un objeto nodeJs que almacena y permite acceder a las variables de entorno del sistema operativo o del proceso en el que se esta ejecutando la aplicacion.
+
+        primeto se llama a la funcion dotenv.config() quien ejecuta la carga del archivo .env e inyecta sus claves dentro de process.env, si una variable ya existia no la pisa por defecto
+
+        Con un for of se recorre requiredVariables, si no existe la variable dentro de process.env se lanza un error para aviar que faltan variables obligatorias.
+
+        se crea e importa un objeto envConfig con las propiedades de process.env o valores por defecto en caso de no especificar.
+    connectDB:
+        Es una funcion asincrona que primero valida si exite mongoUri en .env mediante envConfig.
+        Despues ejecuta la funcion mongoose.connect(envConfig.mongoUri) para establecer la conexion entre app de node.js y mongoDB. Si no lo puede hacer muestra el error y con process.exit(1) corta de inmediato el proceso actual de Node.js y le avisa al sistema operativo (o a la terminal/CI) que terminó con un error.
+    createServer:
+        Crea una instancia de servidor http y la conecta a un callback que se ejecuta en cada peticion entrante.
+    Server:
+        Es una clase de socket.io que crea un servidor de comunicacion en tiempo real y bidireccional que se monta encima del servidor HTTP de NodeJS
+
+Se crea una funcion startServer que primero llama a connectDB(), despues crea explicitamente un servidor http y le pasamos app que por debajo es una funcion (req, res) => ... para que la ejecute cada que llegue una peticion.
+Asociamos socket.io mediante la clase Server. Ahora socket.io puede gestionar conexiones en timepo real y bidireccional sobre ese servidor.
+app.set("io", io)
+Compartir la instancia io colgándola de app para después recuperarla en donde tengas acceso a app o a req (con req.app.get("io") o app.get("io"))
+
+io.on("connection", (socket) => {...})
+es el metodo principal en el servidor socket.io para escuchar eventos globales, en esta caso conexiones de clientes. es decir cuando se conecta un nuevo cliente se ejecuta el callback
+
+Cada socket.on dentro de la funcion registra un listener para un evento especifico proveniente de ese cliente en particular identificado con socket.id
+
+socket.on("joinRoom", () => {...}) cuando el cliente pide entrar dentro de una sala, socket.join() mete ese socket dentro de la sala
+
+socket.on(mensajeRoom, () => {...} ) emite el evento nuevoMensajeRoom a todos los sockets de la sala especificada en to(data.room) incluyendo el emisor (socket.to() no incluye al emisor)
+
+sockt.on("mensaje", () => {...}) emite un evento "respuesta" al socket que envio el mensaje y emite un evento "nuevo mensaje" a todos los sockets conectados a ese servidor exepto al socket que envio el mensaje
+
+socket.on("disconnect", () => {...}) Por ahora solo imprime un mensaje en consola
+
+httpServer.listen(port, () => {...}) inicia el servidor y lo pone a escuchar conexiones entrantes en un puerto especificado, ademas del puerto recibe un callback que se ejecuta una sola vez si se logra levantar el servidor
+
+Los eventos nativos son "connect" y "disconnect" principalmente.
+
+// Routers
+services.router.js
+importa:
+    Las funciones del controller,
+    validate:
+        Es una funcion que recibe un schema y una property (por defecto body). Retorna una funcion que primero valida datos (ej: req.body) contra un esquema sin lanzar excepciones si algo falla, devolviendo en su lugar un objeto con el resultado y almacenandolo en result.
+        Valida, si no exite el objeto success retorna una response con status(400). Si si existe y property es igual a query guarda el resultado en validatedQuery sin pisar query. En los demas casos pisa el valor de la propiedad con el resultado.
+        next() Si paso la validacion pasa al siguiente midlleware.
+
+    Se importan los schemas se service.schema.js:
+        import:
+          z: objeto principal de zod para crear esquemas y validar datos en tiempo de ejecucion.
+          objectIdSchema: Es una variable que valida el formato de IdSchema mediante regex y almacena el valor.
+                z.objetct() define un esquema de validacion de objetos en tiempo de ejecucion, se le pasa un objeto con la estructura del esquema.
+            serviceParamsSchema:
+                valida que sid sea true, strict rechaza cualquier parametro extra.
+            serviceSchema:
+                name: texto entre 3 y 50 caracteres.
+                description: texto entre 5 y 300 caracteres.
+                duration: entero mayor que 0 (en minutos, por ejemplo).
+                price: número mayor o igual que 0 (permite servicios gratuitos, pero no negativos).
+                category: texto no vacío.
+                available: booleano obligatorio (true / false).
+                .strict(): si el cliente manda campos extra (por ejemplo id, _id, role), Zod lo marca como error en vez de ignorarlo.
+            updateServiceSchema:
+                partial() vuelve todos los campo opcionales
+                strict() bloqueando propiedades desconocidas
+                refine() permite agregar reglas de validacion personalizadas. En este caso se utiliza para validar que la extension del arreglo generado por Object.keys sea > 0.
+    Se importa el schema de  service-query.schema.js:
+        import: z,
+            serviceQuerySchema:
+                Define un esquema de validacion con los campos query: category, available, page, limit, sortBy, order. Strict para no permitr propiedades extras y refine para validar que si se pasa order pero no se pasa SortBy entonces se imprime una plantilla de error.
+
+
+Define los endpoints y valida los datos mediante la funcion valdiate, indicando schema y property para validar.
+
+Controllers:
+En caso de que pasen las validaciones se ejecutan los controllers quienes reciben los datos y se encargan de las peticiones y respuestas http. son los que ejecutan las funciones definidas en la capa Service que se exportan mediante una clase. El controler instancia esa clase y ejecuta las funciones pasandole los parametros necesarios y respondiendo al cliente al terminar la operacion o en caso de errores.
+
+Services:
+    getServices:
+    - Destructuring de las propiedasdes de query
+    - Valor skip que indica la cantidad de documentos que va a omitir antes de empezar a mostrar
+    - filters es el objeto de filtros que se va a pasar a la siguiente capa, va a empezar vacio
+    - Si category existe entoneces se agrega la propiedad category con su valor al objeto filters
+    - Si available tiene algo va a convertir su valor a booleano, por defecto viene como string.
+    - se crea una objeto y se agrega el valor de sortby com propiedad de ese objeto y como valor se agrega -1 si el orden es desc y 1 si es asc o cualquier otro. tambien se agrega _id: 1
+    - Se ejecutan las dos funciones, getAll y countDocuments mediante Promise.all([]) y se pasan los parametros correspondientes. Los valores de las respuestas se almacenan en las variables services para getAll y total para countDocuments.
+    - totalPages define el total de paginas dividiendo el total de documentos por el limite de documentos por pagina, redondeando hacia arriba en caso de decimales, des esta manera aunque haya un documento mas agregamos una pagina para mostrarlo.
+    - Retornamos un objeto con toda la información de esa peticion.
+    
+    getServiceByID:
+    - Primero valida que el valor recibido es un ObjectId o un string hexadecimal valido que representa un ObjectId mediante mongoose.isObjectIdOrHexString(id), si es diferente lanza un error y si es valido ejecuta la funcion del repository getById(id)
+
+    createService(serviceData):
+    - ejecuta la funcion del repository create(serviceData)
+
+    updateService(id, updateData):
+    - valida si existe el servicio, si no existe retorna null y si si exite ejecuta la funcion del repository update(id, updateData)
+
+    deleteService(id):
+    - valida el formato del id y ejecuta la funcion del repository delte(id)
+
+Repository:
+    Define una clase y los metodos correspondientes, solo se encarga de recibir los parametros de cada funcion y ejecutar las funciones de persistencia definidas en la capa DAO
+
+DAO:
+    importa:
+        ServiceModel: Es un model creado a partir de mongoose.model("services", serviceSchema)
+
+        Schema: Define la estructura que tendran los documentos de una colleccion.
+
+        Un Model es un contructor que se compila a partir de un schema y te da una interfaz directa para crear, leer, actualizar y eliminar documentos de una coleccion mongoDB.
+        Permite interactuar con los documentos de una collecion utilizando esa estructura.
+
+        mongoose.model("services", serviceSchema)
+        services es el nombre del modelo, serviceSchema el esquema que debe respetar
+
+        - mongoose.model(): crea y devuelve un modelo de mongoose. A partir de ese momento podemos utilizar operaciones como find, findById, create, findByIdAndUpdate, findByIdAndDelete.
+
+    Define mediante un objeto los metodos encargados de ejecutar las funciones de persistencia de mongoDB a partir del Model importado.
+
+
+
+
+
+
+
+
+handlebars:
+
+De la msima forma que difinimos rutas para las funciones de services y bookings tambien lo hacemos para las funciones encargadas de las vistas
+    getServicesView:
+        En el controller obtiene los servicios y mediante el metodo res.render("services", {...}) le pasa a la plantilla services.handlebars el objeto con la informacion necesaria para renderizar la plantilla. En caso de error responde con res.status(500)
+    
+    getAvailabilityView:
+        Obtiene los servicios disponibles y le pasa los datos a la vista availability.handlebars mediante res.render(...)
+
+    Ejmplo:
+    res.render("availability", {
+            title: "Servicios disponilbes",
+            services: servicesData
+        })
+
+Al renderizar una plantilla definimos un Layout llamado main.handlebars que define la estructura html general que van a tener todas las vistas, en body se insertan las vistas correspondientes.

@@ -4,11 +4,11 @@ const serviceService = new ServiceService();
 
 export const getServices = async (req, res) => {
     try {
-        const services = await serviceService.getServices(req.query)
+        const result = await serviceService.getServices(req.validatedQuery)
 
         res.status(200).json({
             status: "success",
-            payload: services
+            ...result
         })
 
     } catch (error) {
@@ -67,16 +67,8 @@ export const updateService = async (req, res) => {
     const { sid } = req.params
     const updateData = req.body
 
-    if (!updateData || Object.keys(updateData).length === 0) {
-        return res.status(400).json({
-            status: "error",
-            message: "Debes ingresar datos para actualizar"
-        })
-    }
-
     try {
         const service = await serviceService.updateService(sid, updateData)
-
 
         if (!service) {
             return res.status(404).json({
@@ -89,7 +81,8 @@ export const updateService = async (req, res) => {
         io.emit("servicesUpdated")
 
         res.status(200).json({
-            status: "Servicio actualizado",
+            status: "success",
+            message: "Servicio actualizado",
             payload: service
         })
 

@@ -1,5 +1,7 @@
 import { BookingModel } from "./models/booking.model.js"
 
+import "./models/service.model.js"
+
 export default class BookingsDAO {
 
     getAll() {
@@ -7,11 +9,11 @@ export default class BookingsDAO {
     }
 
     getById(id) {
-        return BookingModel.findById(id)
+        return BookingModel.findById(id).lean();
     }
 
     getByIdPopulate(id) {
-        return BookingModel.findById(id).populate("services.service")
+        return BookingModel.findById(id).populate("services.service").lean();
     }
 
     create(bookingData) {

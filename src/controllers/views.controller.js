@@ -4,9 +4,9 @@ const servicesService = new ServicesService();
 
 export const getServicesView = async (req, res) => {
     try {
-        const services = await servicesService.getServices({});
+        const result = await servicesService.getServices({});
 
-        const servicesData = services.map(service => service.toObject())
+        const servicesData = result.payload.map(service => service.toObject())
 
         res.render("services", {
             title: "Nuestros servicios",
@@ -19,9 +19,9 @@ export const getServicesView = async (req, res) => {
 
 export const getAvailabilityView = async (req, res) => {
     try {
-        const servcies = await servicesService.getServices({ available: "true" })
+        const result = await servicesService.getServices({ available: "true" });
 
-        const servicesData = servcies.map(service => service.toObject())
+        const servicesData = result.payload.map(service => service.toObject())
 
         res.render("availability", {
             title: "Servicios disponilbes",

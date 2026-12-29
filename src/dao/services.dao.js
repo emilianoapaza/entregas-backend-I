@@ -1,8 +1,13 @@
 import { ServiceModel } from "./models/service.model.js";
 
 export default class ServicesDAO {
-    getAll() {
-        return ServiceModel.find()
+    getAll(filters = {}, options = {}) {
+        const { skip = 0, limit = 10, sort = { _id: 1 } } = options
+        return ServiceModel.find(filters).sort(sort).skip(skip).limit(limit)
+    }
+
+    countDocuments(filters = {}) {
+        return ServiceModel.countDocuments(filters)
     }
 
     getById(id) {

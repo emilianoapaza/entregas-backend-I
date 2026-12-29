@@ -1,7 +1,6 @@
 import app from "./app.js";
 import { envConfig } from "./config/env.config.js";
 import { connectDB } from "./config/database.config.js";
-import express from "express"
 import { createServer } from "node:http"
 import { Server } from "socket.io";
 
@@ -10,9 +9,9 @@ const { port } = envConfig
 const startServer = async () => {
     await connectDB();
 
-    const httpServer = createServer(app); // Creamos explicitamente un servidor http
+    const httpServer = createServer(app);
 
-    const io = new Server(httpServer); // Asociamos socket.io. Ahora socket.io puede gestionar conexiones en tiempo real sobre ese servidor
+    const io = new Server(httpServer);
 
     app.set("io", io)
 
@@ -46,29 +45,3 @@ const startServer = async () => {
     })
 }
 startServer()
-
-// io: representa el servidor Socket.io
-// connection es un evento que se dispara cuando un cliente se conecta.
-// socket representa la conexion individual de ese cliente
-// socket.id identifica esa conexion.
-
-
-// io: Servidor socket.io, permite gestionar todas las conexiones.
-// socket: Una conexion individual con un cliente.
-
-// const { port } = envConfig
-
-// const startServer = async () => {
-//     try {
-
-//         app.listen(port, () => {
-//             console.log(`Escuchando en el puerto http://localhost:${port}/`);
-//         });
-//     } catch (error) {
-//         console.error("Error al iniciar la aplicación:", error);
-//         process.exit(1);
-//     }
-// }
-
-// startServer()
-

@@ -5,8 +5,12 @@ export default class ServicesRepository {
         this.dao = dao;
     }
 
-    getAll() {
-        return this.dao.getAll();
+    getAll(filters = {}, options = {}) {
+        return this.dao.getAll(filters, options);
+    }
+
+    countDocuments(filters = {}) {
+        return this.dao.countDocuments(filters)
     }
 
     getById(id) {

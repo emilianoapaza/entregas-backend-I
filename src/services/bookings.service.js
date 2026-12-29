@@ -15,32 +15,16 @@ export default class BookingsService {
         return this.repository.getAll()
     }
 
+    async getBookingsDetails(id) {
+        return this.repository.getByIdPopulate(id)
+    }
+
     async createBooking(bookingData) {
-        if (!bookingData) {
-            throw new Error("No hay datos para crear un booking");
-        }
-
-        const requiredFields = [
-            "clientName",
-            "clientEmail",
-            "date",
-            "time",
-            "status",
-            "services"
-            //comprobar que bookingData.services tenga la estructura esperada.
-        ];
-
-        const isValid = requiredFields.every(field =>
-            bookingData[field] !== undefined &&
-            bookingData[field] !== null &&
-            bookingData[field] !== ""
-        );
-
-        if (!isValid) {
-            throw new Error("Faltan campos obligatorios")
-        }
-
-        return this.repository.create(bookingData)
+        return this.repository.create({
+            ...bookingData,
+            status: "pending",
+            services: []
+        });
     }
 
     async getBookingById(id) {
@@ -51,25 +35,20 @@ export default class BookingsService {
     }
 
     async addServiceToBooking(bid, sid) {
-
-        if (!mongoose.isObjectIdOrHexString(sid)) {
-            throw new Error("El id del servicio no tiene un formato valido")
-        }
-
-        if (!mongoose.isObjectIdOrHexString(bid)) {
-            throw new Error("El id de la reserva no tiene un formato valido")
-        }
-
         const booking = await this.repository.getById(bid)
 
         if (!booking) {
-            throw new Error("Reserva no encontrada");
+            const error = new Error("Reserva no encontrada");
+            error.statusCode = 404
+            throw error;
         }
 
         const service = await this.servicesRepository.getById(sid);
 
         if (!service) {
-            throw new Error("Servicio no encontrado");
+            const error = new Error("Servicio no encontrado");
+            error.statusCode = 404;
+            throw error;
         }
 
         const bookingServices = booking.services;

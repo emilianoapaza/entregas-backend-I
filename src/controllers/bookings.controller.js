@@ -39,10 +39,10 @@ export const createBooking = async (req, res) => {
 }
 
 export const getBookingById = async (req, res) => {
-    const { bid } = req.params
     try {
+        const { bid } = req.params
+        const booking = await bookingServices.getBookingsDetails(bid)
 
-        const booking = await bookingServices.getBookingById(bid)
         if (!booking) {
             return res.status(404).json({
                 status: "error",

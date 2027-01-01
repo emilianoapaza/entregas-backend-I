@@ -10,9 +10,9 @@ export const getBookings = async (req, res) => {
             payload: bookings
         })
     } catch (error) {
-        res.status(400).json({
+        res.status(error.statusCode ?? 500).json({
             status: "error",
-            message: error.message
+            message: error.message || "Error interno del servidor"
         })
     }
 }
@@ -30,9 +30,9 @@ export const createBooking = async (req, res) => {
             payload: newBooking
         })
     } catch (error) {
-        res.status(400).json({
+        res.status(error.statusCode ?? 500).json({
             status: "error",
-            message: error.message
+            message: error.message || "Error interno del servidor"
         })
     }
 
@@ -55,9 +55,9 @@ export const getBookingById = async (req, res) => {
             payload: booking
         })
     } catch (error) {
-        res.status(400).json({
+        res.status(error.statusCode ?? 500).json({
             status: "error",
-            message: error.message
+            message: error.message || "Error interno del servidor"
         })
     }
 }
@@ -72,9 +72,9 @@ export const addServiceToBooking = async (req, res) => {
         })
 
     } catch (error) {
-        res.status(400).json({
+        res.status(error.statusCode ?? 500).json({
             status: "error",
-            message: error.message
+            message: error.message || "Error interno del servidor"
         })
     }
 }

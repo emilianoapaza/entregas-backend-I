@@ -12,9 +12,9 @@ export const getServices = async (req, res) => {
         })
 
     } catch (error) {
-        res.status(400).json({
+        res.status(error.statusCode ?? 500).json({
             status: "error",
-            message: error.message
+            message: error.message || "Error interno del servidor"
         })
     }
 }
@@ -34,12 +34,11 @@ export const getServiceById = async (req, res) => {
             status: "success",
             payload: service
         })
-    }
-    catch (error) {
-        res.status(400).json({
+    } catch (error) {
+        res.status(error.statusCode ?? 500).json({
             status: "error",
-            message: error.message
-        });
+            message: error.message || "Error interno del servidor"
+        })
     }
 }
 
@@ -56,9 +55,9 @@ export const createService = async (req, res) => {
             payload: newService
         })
     } catch (error) {
-        res.status(400).json({
+        res.status(error.statusCode ?? 500).json({
             status: "error",
-            message: error.message
+            message: error.message || "Error interno del servidor"
         })
     }
 }
@@ -87,9 +86,9 @@ export const updateService = async (req, res) => {
         })
 
     } catch (error) {
-        res.status(400).json({
+        res.status(error.statusCode ?? 500).json({
             status: "error",
-            message: error.message
+            message: error.message || "Error interno del servidor"
         })
     }
 
@@ -116,9 +115,9 @@ export const deleteService = async (req, res) => {
         })
 
     } catch (error) {
-        res.status(400).json({
+        res.status(error.statusCode ?? 500).json({
             status: "error",
-            payload: error.message
+            message: error.message || "Error interno del servidor"
         })
     }
 }
